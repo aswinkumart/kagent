@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kagent
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kagent
+  template:
+    metadata:
+      labels:
+        app: kagent
+    spec:
+      containers:
+      - name: kagent
+        image: local/kagent:dev
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: MCP_SERVER_URL
+          value: "http://mcp-server.mcp.svc.cluster.local:8080"
+        - name: AGENT_NAME
+          value: "kagent-1"
+        - name: POLL_INTERVAL
+          value: "30"
+        - name: GITHUB_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: github-token
+              key: token
+              optional: true
+        - name: OLLAMA_HOST
+          value: "http://host.docker.internal:11434"  # Use http://ollama:11434 if running Ollama in-cluster
+        - name: OLLAMA_MODEL
+          value: "mistral"  # Options: mistral, deepseek-coder, llama3, qwen2.5, gemma2
+        ports:
+        - containerPort: 8081
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 5
+          periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kagent
+  namespace: default
+spec:
+  selector:
+    app: kagent
+  ports:
+  - port: 8081
+    targetPort: 8081
